@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart ColorSense - Akıllı Renk Paleti Çıkarıcı</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .glass-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+
+        .upload-zone {
+            border: 3px dashed rgba(255, 255, 255, 0.5);
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+        }
+
+        .upload-zone:hover {
+            border-color: rgba(255, 255, 255, 0.8);
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .upload-zone.dragover {
+            border-color: #4facfe;
+            background: rgba(79, 172, 254, 0.1);
+        }
+
+        .color-palette {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        .color-box {
+            width: 80px;
+            height: 80px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .color-box:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+
+        .color-box::after {
+            content: attr(data-hex);
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            font-size: 10px;
+            padding: 2px;
+            text-align: center;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .color-box:hover::after {
+            transform: translateY(0);
+        }
+
+        .emotion-tag {
+            background: var(--primary-gradient);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 15px;
+            font-size: 12px;
+            margin: 2px;
+            display: inline-block;
+        }
+
+        .progress-animated {
+            background: var(--success-gradient);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200px 0; }
+            100% { background-position: 200px 0; }
+        }
+
+        .tab-content {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+
+        .nav-tabs .nav-link {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            margin-right: 10px;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .nav-tabs .nav-link.active {
+            background: var(--primary-gradient);
+            color: white;
+        }
+
+        .canvas-container {
+            position: relative;
+            display: inline-block;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        #imageCanvas {
+            cursor: crosshair;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .color-picker-result {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .picked-color-display {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 3px solid white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-gradient {
+            background: var(--primary-gradient);
+            border: none;
+            color: white;
+            transition: all 0.3s ease;
+        }
+
+        .btn-gradient:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+            color: white;
+        }
+
+        .loading-spinner {
+            border: 4px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 4px solid white;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <!-- Header -->
+        <div class="text-center mb-5">
+            <h1 class="text-white mb-3">
+                <i class="fas fa-palette me-3"></i>Smart ColorSense
+            </h1>
+            <p class="text-white-50 lead">Akıllı Renk Paleti Çıkarıcı ve Analiz Aracı</p>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="glass-container p-4 mb-4">
+            <div class="upload-zone" id="uploadZone">
+                <i class="fas fa-cloud-upload-alt fa-3x text-white mb-3"></i>
+                <h4 class="text-white mb-3">Görsel Yükleyin</h4>
+                <p class="text-white-50 mb-3">Dosyayı buraya sürükleyin veya seçmek için tıklayın</p>
+                <input type="file" id="imageInput" accept="image/*" class="d-none">
+                <button class="btn btn-gradient btn-lg" onclick="document.getElementById('imageInput').click()">
+                    <i class="fas fa-image me-2"></i>Görsel Seç
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="d-none">
+            <!-- Image Display and Color Picker -->
+            <div class="glass-container p-4 mb-4 fade-in">
+                <h3 class="text-white mb-3">
+                    <i class="fas fa-eye-dropper me-2"></i>Renk Seçici
+                </h3>
+                <p class="text-white-50 mb-3">Görsel üzerinde istediğiniz noktaya tıklayarak o noktanın rengini öğrenebilirsiniz</p>
+                
+                <div class="canvas-container mb-3">
+                    <canvas id="imageCanvas"></canvas>
+                </div>
+
+                <div id="colorPickerResult" class="color-picker-result d-none">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <div class="picked-color-display" id="pickedColorDisplay"></div>
+                        </div>
+                        <div class="col">
+                            <h6 class="text-white mb-1">Seçilen Renk</h6>
+                            <p class="text-white mb-0" id="pickedColorInfo"></p>
+                        </div>
+                        <div class="col-auto">
+                            <button class="btn btn-sm btn-gradient" id="addToFavorites">
+                                <i class="fas fa-heart me-2"></i>Favorilere Ekle
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Color Analysis Tabs -->
+            <div class="glass-container p-4 mb-4 fade-in">
+                <ul class="nav nav-tabs" id="paletteTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="dominant-tab" data-bs-toggle="tab" data-bs-target="#dominant" type="button" role="tab">
+                            <i class="fas fa-palette me-2"></i>Baskın Renkler
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="minimal-tab" data-bs-toggle="tab" data-bs-target="#minimal" type="button" role="tab">
+                            <i class="fas fa-minimize me-2"></i>Minimal Palet
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="pastel-tab" data-bs-toggle="tab" data-bs-target="#pastel" type="button" role="tab">
+                            <i class="fas fa-cloud me-2"></i>Pastel Palet
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="contrast-tab" data-bs-toggle="tab" data-bs-target="#contrast" type="button" role="tab">
+                            <i class="fas fa-adjust me-2"></i>Kontrast Palet
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="dominant" role="tabpanel">
+                        <h5 class="text-white mb-3">Baskın Renk Paleti</h5>
+                        <div id="dominantPalette" class="color-palette"></div>
+                        <div id="dominantEmotions"></div>
+                    </div>
+                    <div class="tab-pane fade" id="minimal" role="tabpanel">
+                        <h5 class="text-white mb-3">Minimal Palet (En Baskın 3 Renk)</h5>
+                        <div id="minimalPalette" class="color-palette"></div>
+                        <div id="minimalEmotions"></div>
+                    </div>
+                    <div class="tab-pane fade" id="pastel" role="tabpanel">
+                        <h5 class="text-white mb-3">Pastel Palet</h5>
+                        <div id="pastelPalette" class="color-palette"></div>
+                        <div id="pastelEmotions"></div>
+                    </div>
+                    <div class="tab-pane fade" id="contrast" role="tabpanel">
+                        <h5 class="text-white mb-3">Kontrast Palet</h5>
+                        <div id="contrastPalette" class="color-palette"></div>
+                        <div id="contrastEmotions"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Harmony Score -->
+            <div class="glass-container p-4 mb-4 fade-in">
+                <h5 class="text-white mb-3">
+                    <i class="fas fa-chart-line me-2"></i>Renk Uyum Skoru
+                </h5>
+                <div class="progress mb-3" style="height: 25px;">
+                    <div id="harmonyProgress" class="progress-bar progress-animated" role="progressbar" style="width: 0%">
+                        <span id="harmonyScore">0%</span>
+                    </div>
+                </div>
+                <p id="harmonyDescription" class="text-white-50"></p>
+            </div>
+
+            <!-- Favorites -->
+            <div class="glass-container p-4 fade-in">
+                <h5 class="text-white mb-3">
+                    <i class="fas fa-heart me-2"></i>Favori Renkler
+                </h5>
+                <div id="favoriteColors" class="color-palette">
+                    <div class="text-white-50">Henüz favori renk eklenmedi</div>
+                </div>
+                <button class="btn btn-outline-light btn-sm mt-2" id="clearFavorites">
+                    <i class="fas fa-trash me-2"></i>Favorileri Temizle
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Color emotion mapping
+        const colorEmotions = {
+            // Kırmızı tonları
+            'red': ['tutku', 'enerji', 'güç', 'aşk', 'cesaret'],
+            'crimson': ['yoğunluk', 'dramatiklik', 'güçlü duygular'],
+            'maroon': ['sofistike', 'elegant', 'güvenilir'],
+            
+            // Mavi tonları
+            'blue': ['huzur', 'güven', 'sakinlik', 'profesyonellik'],
+            'navy': ['güvenilirlik', 'otorite', 'istikrar'],
+            'sky': ['özgürlük', 'açıklık', 'umut'],
+            'cyan': ['tazelik', 'teknoloji', 'modernlik'],
+            
+            // Yeşil tonları
+            'green': ['doğa', 'büyüme', 'harmony', 'yenilenme'],
+            'forest': ['istikrar', 'güvenilirlik', 'doğallık'],
+            'lime': ['enerji', 'tazelik', 'canlılık'],
+            
+            // Sarı tonları
+            'yellow': ['mutluluk', 'enerji', 'yaratıcılık', 'iyimserlik'],
+            'gold': ['lüks', 'başarı', 'prestij'],
+            'amber': ['sıcaklık', 'konfor', 'güvenlik'],
+            
+            // Mor tonları
+            'purple': ['yaratıcılık', 'lüks', 'mistik', 'royalty'],
+            'violet': ['hayal gücü', 'sanat', 'ruhanilik'],
+            'lavender': ['sakinlik', 'zarafet', 'rahatlama'],
+            
+            // Turuncu tonları
+            'orange': ['enerji', 'sıcaklık', 'sosyallik', 'yaratıcılık'],
+            'coral': ['dostluk', 'sıcakkanlılık', 'kabul'],
+            
+            // Nötr tonları
+            'white': ['saflık', 'temizlik', 'minimalizm', 'barış'],
+            'black': ['güç', 'elegans', 'sofistike', 'gizemlilik'],
+            'gray': ['denge', 'nötr', 'profesyonellik', 'modern'],
+            'silver': ['teknoloji', 'gelecek', 'sofistike']
+        };
+
+        let favoriteColors = [];
+        let currentImage = null;
+
+        // File upload handling
+        document.getElementById('imageInput').addEventListener('change', handleImageUpload);
+        
+        // Drag and drop
+        const uploadZone = document.getElementById('uploadZone');
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type.startsWith('image/')) {
+                handleImageFile(files[0]);
+            }
+        });
+        
+        uploadZone.addEventListener('click', () => {
+            document.getElementById('imageInput').click();
+        });
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                handleImageFile(file);
+            }
+        }
+
+        function handleImageFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentImage = e.target.result;
+                setupCanvas(currentImage);
+                analyzeImage(currentImage);
+                document.getElementById('resultsSection').classList.remove('d-none');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function setupCanvas(imageSrc) {
+            const canvas = document.getElementById('imageCanvas');
+            const ctx = canvas.getContext('2d');
+            const img = new Image();
+            
+            img.onload = function() {
+                // Resize canvas to fit image while maintaining aspect ratio
+                const maxWidth = 600;
+                const maxHeight = 400;
+                let { width, height } = img;
+                
+                if (width > maxWidth) {
+                    height = (height * maxWidth) / width;
+                    width = maxWidth;
+                }
+                if (height > maxHeight) {
+                    width = (width * maxHeight) / height;
+                    height = maxHeight;
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                // Add click event for color picking
+                canvas.addEventListener('click', function(e) {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = Math.floor((e.clientX - rect.left) * (canvas.width / rect.width));
+                    const y = Math.floor((e.clientY - rect.top) * (canvas.height / rect.height));
+                    
+                    const imageData = ctx.getImageData(x, y, 1, 1);
+                    const [r, g, b] = imageData.data;
+                    
+                    displayPickedColor(r, g, b);
+                });
+            };
+            
+            img.src = imageSrc;
+        }
+
+        function displayPickedColor(r, g, b) {
+            const hex = rgbToHex(r, g, b);
+            const colorDisplay = document.getElementById('pickedColorDisplay');
+            const colorInfo = document.getElementById('pickedColorInfo');
+            const result = document.getElementById('colorPickerResult');
+            
+            colorDisplay.style.backgroundColor = hex;
+            colorInfo.textContent = `${hex} (RGB: ${r}, ${g}, ${b})`;
+            result.classList.remove('d-none');
+            
+            // Store current picked color for favorites
+            document.getElementById('addToFavorites').onclick = () => addToFavorites(hex, r, g, b);
+        }
+
+        function rgbToHex(r, g, b) {
+            return "#" + [r, g, b].map(x => {
+                const hex = x.toString(16);
+                return hex.length === 1 ? "0" + hex : hex;
+            }).join('');
+        }
+
+        function analyzeImage(imageSrc) {
+            // Show loading
+            showLoading();
+            
+            // Create a temporary canvas to analyze the image
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            const img = new Image();
+            
+            img.onload = function() {
+                // Set canvas size (smaller for performance)
+                const maxSize = 200;
+                let { width, height } = img;
+                
+                if (width > height) {
+                    if (width > maxSize) {
+                        height = (height * maxSize) / width;
+                        width = maxSize;
+                    }
+                } else {
+                    if (height > maxSize) {
+                        width = (width * maxSize) / height;
+                        height = maxSize;
+                    }
+                }
+                
+                tempCanvas.width = width;
+                tempCanvas.height = height;
+                tempCtx.drawImage(img, 0, 0, width, height);
+                
+                // Get image data
+                const imageData = tempCtx.getImageData(0, 0, width, height);
+                const pixels = imageData.data;
+                
+                // Extract colors and perform K-means clustering
+                const dominantColors = extractDominantColors(pixels, 6);
+                displayColorPalette('dominant', dominantColors);
+                
+                // Generate variations
+                const minimalColors = dominantColors.slice(0, 3);
+                displayColorPalette('minimal', minimalColors);
+                
+                const pastelColors = generatePastelVariation(dominantColors);
+                displayColorPalette('pastel', pastelColors);
+                
+                const contrastColors = generateContrastVariation(dominantColors);
+                displayColorPalette('contrast', contrastColors);
+                
+                // Calculate harmony score
+                const harmonyScore = calculateHarmonyScore(dominantColors);
+                displayHarmonyScore(harmonyScore);
+                
+                hideLoading();
+            };
+            
+            img.src = imageSrc;
+        }
+
+        function extractDominantColors(pixels, numColors) {
+            // Sample pixels for performance (every 4th pixel)
+            const colors = [];
+            for (let i = 0; i < pixels.length; i += 16) { // RGBA = 4 bytes, sample every 4th pixel
+                const r = pixels[i];
+                const g = pixels[i + 1];
+                const b = pixels[i + 2];
+                const a = pixels[i + 3];
+                
+                // Skip transparent pixels
+                if (a < 128) continue;
+                
+                colors.push([r, g, b]);
+            }
+            
+            if (colors.length === 0) return [];
+            
+            // Simple K-means clustering implementation
+            return performKMeans(colors, numColors);
+        }
+
+        function performKMeans(colors, k) {
+            if (colors.length === 0) return [];
+            
+            // Initialize centroids randomly
+            let centroids = [];
+            for (let i = 0; i < k; i++) {
+                const randomIndex = Math.floor(Math.random() * colors.length);
+                centroids.push([...colors[randomIndex]]);
+            }
+            
+            let clusters = [];
+            let iterations = 0;
+            const maxIterations = 20;
+            
+            while (iterations < maxIterations) {
+                // Initialize clusters
+                clusters = Array(k).fill().map(() => []);
+                
+                // Assign each color to closest centroid
+                colors.forEach(color => {
+                    let minDistance = Infinity;
+                    let closestCentroid = 0;
+                    
+                    centroids.forEach((centroid, index) => {
+                        const distance = euclideanDistance(color, centroid);
+                        if (distance < minDistance) {
+                            minDistance = distance;
+                            closestCentroid = index;
+                        }
+                    });
+                    
+                    clusters[closestCentroid].push(color);
+                });
+                
+                // Update centroids
+                let hasChanged = false;
+                centroids.forEach((centroid, index) => {
+                    if (clusters[index].length > 0) {
+                        const newCentroid = [
+                            Math.round(clusters[index].reduce((sum, color) => sum + color[0], 0) / clusters[index].length),
+                            Math.round(clusters[index].reduce((sum, color) => sum + color[1], 0) / clusters[index].length),
+                            Math.round(clusters[index].reduce((sum, color) => sum + color[2], 0) / clusters[index].length)
+                        ];
+                        
+                        if (euclideanDistance(centroid, newCentroid) > 1) {
+                            hasChanged = true;
+                        }
+                        
+                        centroids[index] = newCentroid;
+                    }
+                });
+                
+                if (!hasChanged) break;
+                iterations++;
+            }
+            
+            // Sort centroids by cluster size (most dominant colors first)
+            const centroidsWithSizes = centroids.map((centroid, index) => ({
+                centroid,
+                size: clusters[index].length
+            })).sort((a, b) => b.size - a.size);
+            
+            return centroidsWithSizes
+                .filter(item => item.size > 0)
+                .map(item => ({
+                    r: item.centroid[0],
+                    g: item.centroid[1],
+                    b: item.centroid[2],
+                    hex: rgbToHex(item.centroid[0], item.centroid[1], item.centroid[2])
+                }));
+        }
+
+        function euclideanDistance(color1, color2) {
+            return Math.sqrt(
+                Math.pow(color1[0] - color2[0], 2) +
+                Math.pow(color1[1] - color2[1], 2) +
+                Math.pow(color1[2] - color2[2], 2)
+            );
+        }
+
+        function generatePastelVariation(colors) {
+            return colors.map(color => {
+                // Make colors more pastel by increasing lightness
+                const pastelR = Math.min(255, Math.floor(color.r + (255 - color.r) * 0.6));
+                const pastelG = Math.min(255, Math.floor(color.g + (255 - color.g) * 0.6));
+                const pastelB = Math.min(255, Math.floor(color.b + (255 - color.b) * 0.6));
+                
+                return {
+                    r: pastelR,
+                    g: pastelG,
+                    b: pastelB,
+                    hex: rgbToHex(pastelR, pastelG, pastelB)
+                };
+            });
+        }
+
+        function generateContrastVariation(colors) {
+            return colors.map(color => {
+                // Generate complementary colors
+                const contrastR = 255 - color.r;
+                const contrastG = 255 - color.g;
+                const contrastB = 255 - color.b;
+                
+                return {
+                    r: contrastR,
+                    g: contrastG,
+                    b: contrastB,
+                    hex: rgbToHex(contrastR, contrastG, contrastB)
+                };
+            });
+        }
+
+        function displayColorPalette(type, colors) {
+            const paletteContainer = document.getElementById(`${type}Palette`);
+            const emotionsContainer = document.getElementById(`${type}Emotions`);
+            
+            paletteContainer.innerHTML = '';
+            emotionsContainer.innerHTML = '';
+            
+            colors.forEach((color, index) => {
+                // Create color box
+                const colorBox = document.createElement('div');
+                colorBox.className = 'color-box';
+                colorBox.style.backgroundColor = color.hex;
+                colorBox.setAttribute('data-hex', color.hex);
+                
+                // Add color info
+                const colorName = getColorName(color.r, color.g, color.b);
+                colorBox.title = `${colorName}\n${color.hex}\nRGB: ${color.r}, ${color.g}, ${color.b}`;
+                
+                colorBox.addEventListener('click', () => {
+                    copyToClipboard(color.hex);
+                    showToast(`${color.hex} panoya kopyalandı!`);
+                });
+                
+                paletteContainer.appendChild(colorBox);
+                
+                // Add color name and emotions
+                const colorInfo = document.createElement('div');
+                colorInfo.className = 'mb-3';
+                colorInfo.innerHTML = `<h6 class="text-white mb-2">${colorName.charAt(0).toUpperCase() + colorName.slice(1)} - ${color.hex}</h6>`;
+                
+                const emotions = getColorEmotions(color);
+                const emotionContainer = document.createElement('div');
+                emotionContainer.className = 'mb-2';
+                
+                emotions.forEach(emotion => {
+                    const emotionTag = document.createElement('span');
+                    emotionTag.className = 'emotion-tag';
+                    emotionTag.textContent = emotion;
+                    emotionContainer.appendChild(emotionTag);
+                });
+                
+                colorInfo.appendChild(emotionContainer);
+                emotionsContainer.appendChild(colorInfo);
+            });
+        }
+
+        function getColorEmotions(color) {
+            const [h, s, l] = rgbToHsl(color.r, color.g, color.b);
+            const emotions = [];
+            
+            // Hue-based emotions (0-360)
+            if (h >= 0 && h < 15 || h >= 345) {
+                // Red
+                if (s > 70 && l > 40) emotions.push('tutku', 'enerji', 'güç');
+                else if (s < 30) emotions.push('sıcaklık', 'konfor');
+                else emotions.push('cesaret', 'dinamizm');
+            } else if (h >= 15 && h < 45) {
+                // Orange
+                if (s > 60) emotions.push('yaratıcılık', 'sosyallik', 'neşe');
+                else emotions.push('dostluk', 'sıcakkanlılık');
+            } else if (h >= 45 && h < 75) {
+                // Yellow
+                if (l > 70) emotions.push('mutluluk', 'iyimserlik', 'aydınlık');
+                else if (s > 50) emotions.push('enerji', 'dikkat');
+                else emotions.push('sakinlik', 'denge');
+            } else if (h >= 75 && h < 150) {
+                // Green
+                if (s > 50 && l > 30 && l < 70) emotions.push('doğa', 'büyüme', 'yenilenme');
+                else if (l < 30) emotions.push('istikrar', 'güven');
+                else emotions.push('huzur', 'denge', 'sağlık');
+            } else if (h >= 150 && h < 210) {
+                // Cyan/Teal
+                if (s > 60) emotions.push('tazelik', 'teknoloji', 'modernlik');
+                else emotions.push('sakinlik', 'berraklık');
+            } else if (h >= 210 && h < 270) {
+                // Blue
+                if (s > 70 && l > 40) emotions.push('güven', 'profesyonellik', 'istikrar');
+                else if (l < 30) emotions.push('derinlik', 'güvenilirlik');
+                else emotions.push('huzur', 'sakinlik', 'barış');
+            } else if (h >= 270 && h < 330) {
+                // Purple/Violet
+                if (s > 60) emotions.push('yaratıcılık', 'lüks', 'mistik');
+                else emotions.push('zarafet', 'sofistike');
+            } else if (h >= 330 && h < 345) {
+                // Pink/Magenta
+                emotions.push('sevgi', 'şefkat', 'romantizm');
+            }
+            
+            // Saturation-based adjustments
+            if (s < 15) {
+                // Low saturation (grayish colors)
+                if (l > 80) emotions.splice(0, emotions.length, 'saflık', 'minimalizm', 'temizlik');
+                else if (l < 20) emotions.splice(0, emotions.length, 'güç', 'elegans', 'gizemlilik');
+                else emotions.splice(0, emotions.length, 'nötr', 'denge', 'profesyonellik');
+            }
+            
+            // Lightness-based adjustments
+            if (l > 85) {
+                // Very light colors
+                emotions.push('hafiflik', 'saflık');
+            } else if (l < 15) {
+                // Very dark colors
+                emotions.push('güç', 'derinlik');
+            }
+            
+            // If no emotions found, provide generic ones based on color properties
+            if (emotions.length === 0) {
+                if (s > 50) emotions.push('canlı', 'enerjik');
+                if (l > 50) emotions.push('aydınlık', 'pozitif');
+                else emotions.push('derin', 'ciddi');
+            }
+            
+            // Return unique emotions, max 4
+            return [...new Set(emotions)].slice(0, 4);
+        }
+
+        function getColorName(r, g, b) {
+            const [h, s, l] = rgbToHsl(r, g, b);
+            
+            // Handle grayscale
+            if (s < 10) {
+                if (l > 95) return 'beyaz';
+                if (l < 5) return 'siyah';
+                if (l > 70) return 'açık gri';
+                if (l < 30) return 'koyu gri';
+                return 'gri';
+            }
+            
+            // Handle colors by hue
+            if (h >= 0 && h < 15 || h >= 345) return 'kırmızı';
+            if (h >= 15 && h < 45) return 'turuncu';
+            if (h >= 45 && h < 75) return 'sarı';
+            if (h >= 75 && h < 105) return 'sarımsı yeşil';
+            if (h >= 105 && h < 135) return 'yeşil';
+            if (h >= 135 && h < 165) return 'mavimsi yeşil';
+            if (h >= 165 && h < 195) return 'camgöbeği';
+            if (h >= 195 && h < 225) return 'açık mavi';
+            if (h >= 225 && h < 255) return 'mavi';
+            if (h >= 255 && h < 285) return 'mora çalan mavi';
+            if (h >= 285 && h < 315) return 'mor';
+            if (h >= 315 && h < 345) return 'pembe';
+            
+            return 'belirsiz';
+        }
+
+        function calculateHarmonyScore(colors) {
+            // Simple harmony calculation based on color theory
+            let score = 0;
+            const baseScore = 60; // Base score
+            
+            // Check for complementary colors
+            for (let i = 0; i < colors.length; i++) {
+                for (let j = i + 1; j < colors.length; j++) {
+                    const color1 = colors[i];
+                    const color2 = colors[j];
+                    
+                    // Simple complementary check
+                    const rDiff = Math.abs(color1.r - (255 - color2.r));
+                    const gDiff = Math.abs(color1.g - (255 - color2.g));
+                    const bDiff = Math.abs(color1.b - (255 - color2.b));
+                    
+                    if (rDiff + gDiff + bDiff < 100) {
+                        score += 20; // Bonus for complementary colors
+                    }
+                }
+            }
+            
+            // Check for similar hues (analogous colors)
+            const hues = colors.map(color => getHue(color.r, color.g, color.b));
+            const hueDifferences = [];
+            
+            for (let i = 0; i < hues.length - 1; i++) {
+                const diff = Math.abs(hues[i] - hues[i + 1]);
+                hueDifferences.push(Math.min(diff, 360 - diff));
+            }
+            
+            const avgHueDiff = hueDifferences.reduce((a, b) => a + b, 0) / hueDifferences.length;
+            if (avgHueDiff < 60) score += 15; // Bonus for analogous colors
+            
+            return Math.min(100, baseScore + score);
+        }
+
+        function getHue(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            const diff = max - min;
+            
+            let hue = 0;
+            if (diff !== 0) {
+                if (max === r) hue = ((g - b) / diff) % 6;
+                else if (max === g) hue = (b - r) / diff + 2;
+                else hue = (r - g) / diff + 4;
+            }
+            hue = Math.round(hue * 60);
+            if (hue < 0) hue += 360;
+            
+            return hue;
+        }
+
+        function displayHarmonyScore(score) {
+            const progressBar = document.getElementById('harmonyProgress');
+            const scoreText = document.getElementById('harmonyScore');
+            const description = document.getElementById('harmonyDescription');
+            
+            // Animate progress bar
+            progressBar.style.width = '0%';
+            setTimeout(() => {
+                progressBar.style.width = `${score}%`;
+                scoreText.textContent = `${score}%`;
+            }, 100);
+            
+            // Set description based on score
+            if (score >= 80) {
+                description.textContent = 'Mükemmel uyum! Bu renk paleti çok harmonik ve göze hoş geliyor.';
+            } else if (score >= 60) {
+                description.textContent = 'İyi uyum. Renk paleti genel olarak uyumlu ve kullanılabilir.';
+            } else if (score >= 40) {
+                description.textContent = 'Orta uyum. Bazı renk düzenlemeleri ile iyileştirilebilir.';
+            } else {
+                description.textContent = 'Düşük uyum. Renk paletinin yeniden düzenlenmesi önerilir.';
+            }
+        }
+
+        function addToFavorites(hex, r, g, b) {
+            const color = { hex, r, g, b };
+            
+            // Check if color already exists
+            if (favoriteColors.some(favColor => favColor.hex === hex)) {
+                showToast('Bu renk zaten favorilerde!');
+                return;
+            }
+            
+            favoriteColors.push(color);
+            updateFavoritesDisplay();
+            showToast(`${hex} favorilere eklendi!`);
+        }
+
+        function updateFavoritesDisplay() {
+            const favoritesContainer = document.getElementById('favoriteColors');
+            
+            if (favoriteColors.length === 0) {
+                favoritesContainer.innerHTML = '<div class="text-white-50">Henüz favori renk eklenmedi</div>';
+                return;
+            }
+            
+            favoritesContainer.innerHTML = '';
+            
+            favoriteColors.forEach((color, index) => {
+                const colorBox = document.createElement('div');
+                colorBox.className = 'color-box position-relative';
+                colorBox.style.backgroundColor = color.hex;
+                colorBox.setAttribute('data-hex', color.hex);
+                colorBox.title = `${color.hex}\nRGB: ${color.r}, ${color.g}, ${color.b}`;
+                
+                // Add remove button
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'btn btn-sm btn-danger position-absolute';
+                removeBtn.style.cssText = 'top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 50%; padding: 0; font-size: 10px;';
+                removeBtn.innerHTML = '×';
+                removeBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    removeFavorite(index);
+                };
+                
+                colorBox.appendChild(removeBtn);
+                
+                colorBox.addEventListener('click', () => {
+                    copyToClipboard(color.hex);
+                    showToast(`${color.hex} panoya kopyalandı!`);
+                });
+                
+                favoritesContainer.appendChild(colorBox);
+            });
+        }
+
+        function removeFavorite(index) {
+            favoriteColors.splice(index, 1);
+            updateFavoritesDisplay();
+            showToast('Renk favorilerden kaldırıldı!');
+        }
+
+        document.getElementById('clearFavorites').addEventListener('click', () => {
+            if (favoriteColors.length === 0) return;
+            
+            favoriteColors = [];
+            updateFavoritesDisplay();
+            showToast('Tüm favoriler temizlendi!');
+        });
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                console.log('Color copied to clipboard');
+            }).catch(err => {
+                console.error('Failed to copy: ', err);
+            });
+        }
+
+        function showToast(message) {
+            // Create toast element
+            const toast = document.createElement('div');
+            toast.className = 'position-fixed top-0 start-50 translate-middle-x mt-3';
+            toast.style.zIndex = '9999';
+            toast.innerHTML = `
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <i class="fas fa-check-circle me-2"></i>${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            document.body.appendChild(toast);
+            
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        function showLoading() {
+            const loadingHtml = `
+                <div class="text-center p-4">
+                    <div class="loading-spinner"></div>
+                    <p class="text-white mt-3">Görsel analiz ediliyor...</p>
+                </div>
+            `;
+            
+            // Show loading in all palette containers
+            ['dominant', 'minimal', 'pastel', 'contrast'].forEach(type => {
+                document.getElementById(`${type}Palette`).innerHTML = loadingHtml;
+            });
+        }
+
+        function hideLoading() {
+            // Loading will be replaced by actual content in displayColorPalette
+        }
+
+        // Advanced color analysis functions
+        function rgbToHsl(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            let h, s, l = (max + min) / 2;
+
+            if (max === min) {
+                h = s = 0;
+            } else {
+                const d = max - min;
+                s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                switch (max) {
+                    case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                    case g: h = (b - r) / d + 2; break;
+                    case b: h = (r - g) / d + 4; break;
+                }
+                h /= 6;
+            }
+
+            return [h * 360, s * 100, l * 100];
+        }
+
+        function hslToRgb(h, s, l) {
+            h /= 360; s /= 100; l /= 100;
+            const hue2rgb = (p, q, t) => {
+                if (t < 0) t += 1;
+                if (t > 1) t -= 1;
+                if (t < 1/6) return p + (q - p) * 6 * t;
+                if (t < 1/2) return q;
+                if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+                return p;
+            };
+
+            let r, g, b;
+            if (s === 0) {
+                r = g = b = l;
+            } else {
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                r = hue2rgb(p, q, h + 1/3);
+                g = hue2rgb(p, q, h);
+                b = hue2rgb(p, q, h - 1/3);
+            }
+
+            return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+        }
+
+        // Color contrast and accessibility functions
+        function getContrastRatio(color1, color2) {
+            const getLuminance = (r, g, b) => {
+                const [rs, gs, bs] = [r, g, b].map(c => {
+                    c = c / 255;
+                    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+                });
+                return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+            };
+
+            const lum1 = getLuminance(color1.r, color1.g, color1.b);
+            const lum2 = getLuminance(color2.r, color2.g, color2.b);
+            const brightest = Math.max(lum1, lum2);
+            const darkest = Math.min(lum1, lum2);
+            
+            return (brightest + 0.05) / (darkest + 0.05);
+        }
+
+        // Export functionality
+        function exportPalette(format = 'json') {
+            const dominantColors = Array.from(document.querySelectorAll('#dominantPalette .color-box')).map(box => ({
+                hex: box.getAttribute('data-hex'),
+                rgb: hexToRgb(box.getAttribute('data-hex'))
+            }));
+
+            let exportData;
+            switch (format) {
+                case 'json':
+                    exportData = JSON.stringify({
+                        palette: dominantColors,
+                        favorites: favoriteColors,
+                        timestamp: new Date().toISOString()
+                    }, null, 2);
+                    break;
+                case 'css':
+                    exportData = dominantColors.map((color, index) => 
+                        `--color-${index + 1}: ${color.hex};`
+                    ).join('\n');
+                    break;
+                case 'scss':
+                    exportData = dominantColors.map((color, index) => 
+                        `$color-${index + 1}: ${color.hex};`
+                    ).join('\n');
+                    break;
+            }
+
+            const blob = new Blob([exportData], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `color-palette.${format}`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : null;
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                switch (e.key) {
+                    case 'o':
+                        e.preventDefault();
+                        document.getElementById('imageInput').click();
+                        break;
+                    case 'e':
+                        e.preventDefault();
+                        exportPalette('json');
+                        break;
+                    case 'c':
+                        if (favoriteColors.length > 0) {
+                            e.preventDefault();
+                            favoriteColors = [];
+                            updateFavoritesDisplay();
+                            showToast('Favoriler temizlendi!');
+                        }
+                        break;
+                }
+            }
+        });
+
+        // Initialize tooltips
+        document.addEventListener('DOMContentLoaded', () => {
+            // Add export buttons
+            const exportSection = document.createElement('div');
+            exportSection.className = 'glass-container p-3 mt-4 text-center';
+            exportSection.innerHTML = `
+                <h6 class="text-white mb-3"><i class="fas fa-download me-2"></i>Paleti Dışa Aktar</h6>
+                <div class="btn-group" role="group">
+                    <button class="btn btn-outline-light btn-sm" onclick="exportPalette('json')">JSON</button>
+                    <button class="btn btn-outline-light btn-sm" onclick="exportPalette('css')">CSS</button>
+                    <button class="btn btn-outline-light btn-sm" onclick="exportPalette('scss')">SCSS</button>
+                </div>
+                <div class="mt-2">
+                    <small class="text-white-50">
+                        Kısayollar: Ctrl+O (Aç), Ctrl+E (Dışa Aktar), Ctrl+C (Favorileri Temizle)
+                    </small>
+                </div>
+            `;
+            
+            document.querySelector('.container').appendChild(exportSection);
+            
+            // Show welcome message
+            setTimeout(() => {
+                showToast('Smart ColorSense\'e hoş geldiniz! Bir görsel yükleyerek başlayın.');
+            }, 500);
+        });
+
+        // Performance optimization: Debounced canvas click
+        let clickTimeout;
+        function debouncedCanvasClick(callback, delay = 100) {
+            return function(...args) {
+                clearTimeout(clickTimeout);
+                clickTimeout = setTimeout(() => callback.apply(this, args), delay);
+            };
+        }
+
+        // Color blindness simulation (bonus feature)
+        function simulateColorBlindness(color, type = 'deuteranopia') {
+            // Simplified color blindness simulation
+            // In a real app, you'd use more sophisticated algorithms
+            const { r, g, b } = color;
+            
+            switch (type) {
+                case 'protanopia': // Red blind
+                    return { r: 0, g: g, b: b };
+                case 'deuteranopia': // Green blind
+                    return { r: r, g: 0, b: b };
+                case 'tritanopia': // Blue blind
+                    return { r: r, g: g, b: 0 };
+                default:
+                    return color;
+            }
+        }
+    </script>
+</body>
+</html>
